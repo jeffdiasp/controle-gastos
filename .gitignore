@@ -1,0 +1,17 @@
+# Dados locais SQLite
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Binários e builds
+backend/bin/
+backend/*.exe
+frontend/dist/
+frontend/node_modules/
+
+# Ambiente e IDE
+.env
+.env.local
+.DS_Store
+Thumbs.db
