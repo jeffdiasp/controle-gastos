@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Plus, Sparkles, Tag as TagIcon, Trash2 } from 'lucide-react'
+import { Play, Plus, SlidersHorizontal, Tag as TagIcon, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
+
+const INPUT_CLASS =
+  'rounded-lg border border-[#242830] bg-[#181B20] px-3 py-2 text-xs text-[#F4F5F7] placeholder-[#7C8492] hover:border-[#343A46] focus:border-[#10B981] focus:outline-none transition'
 
 export function CategoriesRulesPage() {
   const qc = useQueryClient()
@@ -9,20 +12,16 @@ export function CategoriesRulesPage() {
   const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: api.listTags })
   const { data: rules = [] } = useQuery({ queryKey: ['rules'], queryFn: api.listRules })
 
-  // New rule state
   const [ruleName, setRuleName] = useState('')
   const [pattern, setPattern] = useState('')
   const [matchType, setMatchType] = useState<'contains' | 'regex' | 'exact'>('contains')
   const [ruleCatId, setRuleCatId] = useState<number>(0)
   const [ruleTags, setRuleTags] = useState('')
-  const [priority, setPriority] = useState(50)
+  const [priority] = useState(50)
   const [applyMsg, setApplyMsg] = useState<string | null>(null)
 
-  // New category state
   const [catName, setCatName] = useState('')
-  const [catColor, setCatColor] = useState('#6366f1')
-
-  // New tag state
+  const [catColor, setCatColor] = useState('#10B981')
   const [tagName, setTagName] = useState('')
 
   const createRuleMut = useMutation({
@@ -57,7 +56,7 @@ export function CategoriesRulesPage() {
       qc.invalidateQueries({ queryKey: ['transactions'] })
       qc.invalidateQueries({ queryKey: ['statement-detail'] })
       qc.invalidateQueries({ queryKey: ['by-category'] })
-      setApplyMsg(`${res.updated} lançamentos categorizados automaticamente pelas regras!`)
+      setApplyMsg(`${res.updated} lançamentos categorizados automaticamente pelas regras.`)
       setTimeout(() => setApplyMsg(null), 4000)
     },
   })
@@ -91,36 +90,44 @@ export function CategoriesRulesPage() {
   const catById = new Map(categories.map((c) => [c.id, c]))
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Categorias, Tags & Regras</h1>
-          <p className="text-sm text-slate-400">
-            Ensine o CardPulse a categorizar automaticamente extratos do Bradesco e Itaú.
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#F4F5F7]">
+            Categorias, Tags & Regras
+          </h1>
+          <p className="text-xs sm:text-sm text-[#9CA3AF] mt-0.5">
+            Ensine o CardPulse a categorizar automaticamente extratos do Bradesco, Itaú, Nubank e Inter.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => applyRulesMut.mutate(true)}
           disabled={applyRulesMut.isPending}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#242830] bg-[#181B20] px-4 py-2 text-xs font-medium text-[#F4F5F7] hover:border-[#10B981] hover:text-[#34D399] disabled:opacity-50 transition cursor-pointer"
         >
-          <Play className="h-3.5 w-3.5" />
+          <Play className="h-3.5 w-3.5 text-[#34D399]" />
           Aplicar Regras nos Sem Categoria
         </button>
       </div>
 
       {applyMsg && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-200">
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-4 py-2.5 text-xs text-[#D1FAE5]"
+        >
           {applyMsg}
         </div>
       )}
 
       {/* Automatic Categorization Rules */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-5">
+      <section className="rounded-xl border border-[#242830] bg-[#121417] p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-indigo-400" />
-          <h2 className="text-base font-semibold text-white">Regras de Categorização Automática</h2>
+          <SlidersHorizontal className="h-4 w-4 text-[#9CA3AF]" />
+          <h2 className="font-display text-[15px] font-semibold text-[#F4F5F7]">
+            Regras de Categorização Automática
+          </h2>
         </div>
 
         <form
@@ -128,28 +135,31 @@ export function CategoriesRulesPage() {
             e.preventDefault()
             if (pattern.trim()) createRuleMut.mutate()
           }}
-          className="grid grid-cols-1 md:grid-cols-6 gap-3"
+          className="grid grid-cols-1 md:grid-cols-6 gap-2.5"
         >
           <input
             type="text"
+            aria-label="Texto padrão do estabelecimento"
             value={pattern}
             onChange={(e) => setPattern(e.target.value)}
             placeholder="Texto padrão (ex: IFOOD, UBER, NETFLIX)"
-            className="md:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500"
+            className={`md:col-span-2 ${INPUT_CLASS}`}
           />
           <select
+            aria-label="Tipo de correspondência"
             value={matchType}
             onChange={(e) => setMatchType(e.target.value as 'contains' | 'regex' | 'exact')}
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200"
+            className={INPUT_CLASS}
           >
             <option value="contains">Contém</option>
             <option value="exact">Exato</option>
             <option value="regex">Regex</option>
           </select>
           <select
+            aria-label="Categoria destino da regra"
             value={ruleCatId || (categories[0]?.id ?? 0)}
             onChange={(e) => setRuleCatId(Number(e.target.value))}
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200"
+            className={INPUT_CLASS}
           >
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
@@ -159,52 +169,59 @@ export function CategoriesRulesPage() {
           </select>
           <input
             type="text"
+            aria-label="Tags padrão da regra"
             value={ruleTags}
             onChange={(e) => setRuleTags(e.target.value)}
             placeholder="Tags padrão (#delivery)"
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500"
+            className={INPUT_CLASS}
           />
           <button
             type="submit"
             disabled={!pattern.trim() || createRuleMut.isPending}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#10B981] px-4 py-2 text-xs font-semibold text-[#04130D] hover:bg-[#059669] disabled:opacity-40 transition cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             Criar Regra
           </button>
         </form>
 
         {rules.length === 0 ? (
-          <div className="text-xs text-slate-500 py-4 text-center">
-            Nenhuma regra criada ainda. Ex: padrão <code>IFOOD</code> → categoria <strong>Delivery</strong>.
+          <div className="text-xs text-[#7C8492] py-4 text-center">
+            Nenhuma regra criada ainda. Ex.: padrão <code className="text-[#D1D5DB]">IFOOD</code> → categoria{' '}
+            <strong className="text-[#D1D5DB]">Delivery</strong>.
           </div>
         ) : (
-          <div className="divide-y divide-slate-800/70">
+          <div className="divide-y divide-[#1E222A]">
             {rules.map((r) => {
               const cat = catById.get(r.category_id)
               return (
                 <div key={r.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-indigo-300">
+                    <span className="rounded-md bg-[#181B20] border border-[#242830] px-2 py-0.5 font-mono text-[#34D399]">
                       {r.pattern}
                     </span>
-                    <span className="text-slate-500">({r.match_type})</span>
-                    <span className="text-slate-500">→</span>
+                    <span className="text-[#7C8492]">({r.match_type})</span>
+                    <span className="text-[#7C8492]">→</span>
                     {cat && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800/90 px-2.5 py-0.5 text-slate-200">
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#181B20] border border-[#242830] px-2 py-0.5 text-[#F4F5F7]">
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: cat.color }} />
                         {cat.name}
                       </span>
                     )}
                     {r.default_tags.map((tg) => (
-                      <span key={tg} className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                      <span
+                        key={tg}
+                        className="rounded-md bg-[#181B20] border border-[#242830] px-1.5 py-0.5 text-[10px] text-[#9CA3AF]"
+                      >
                         #{tg}
                       </span>
                     ))}
                   </div>
                   <button
+                    type="button"
+                    aria-label={`Excluir regra ${r.pattern}`}
                     onClick={() => deleteRuleMut.mutate(r.id)}
-                    className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+                    className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#9CA3AF] hover:bg-rose-500/12 hover:text-[#FB7185] transition cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -213,12 +230,14 @@ export function CategoriesRulesPage() {
             })}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Categories & Tags Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
-          <h2 className="text-base font-semibold text-white">Categorias ({categories.length})</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section className="rounded-xl border border-[#242830] bg-[#121417] p-5 space-y-4">
+          <h2 className="font-display text-[15px] font-semibold text-[#F4F5F7]">
+            Categorias ({categories.length})
+          </h2>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -228,50 +247,57 @@ export function CategoriesRulesPage() {
           >
             <input
               type="color"
+              aria-label="Cor da nova categoria"
               value={catColor}
               onChange={(e) => setCatColor(e.target.value)}
-              className="h-9 w-11 rounded-lg border border-slate-700 bg-slate-950 p-1 cursor-pointer"
+              className="h-9 w-11 rounded-lg border border-[#242830] bg-[#181B20] p-1 cursor-pointer shrink-0"
             />
             <input
               type="text"
+              aria-label="Nome da nova categoria"
               value={catName}
               onChange={(e) => setCatName(e.target.value)}
               placeholder="Nova categoria..."
-              className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+              className={`flex-1 ${INPUT_CLASS}`}
             />
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 cursor-pointer"
+              disabled={!catName.trim() || createCatMut.isPending}
+              className="rounded-lg bg-[#10B981] px-3.5 py-2 text-xs font-semibold text-[#04130D] hover:bg-[#059669] disabled:opacity-40 transition cursor-pointer"
             >
               Adicionar
             </button>
           </form>
 
-          <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
             {categories.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[#242830] bg-[#181B20] px-3 py-2 text-xs"
               >
-                <span className="flex items-center gap-2 truncate text-slate-200">
-                  <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                <span className="flex items-center gap-2 truncate text-[#F4F5F7]">
+                  <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
                   <span className="truncate">{c.name}</span>
                 </span>
                 <button
+                  type="button"
+                  aria-label={`Excluir categoria ${c.name}`}
                   onClick={() => deleteCatMut.mutate(c.id)}
-                  className="text-slate-600 hover:text-rose-400 cursor-pointer"
+                  className="h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-md text-[#9CA3AF] hover:bg-rose-500/12 hover:text-[#FB7185] transition cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
+        <section className="rounded-xl border border-[#242830] bg-[#121417] p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <TagIcon className="h-4 w-4 text-indigo-400" />
-            <h2 className="text-base font-semibold text-white">Tags Livres ({tags.length})</h2>
+            <TagIcon className="h-4 w-4 text-[#9CA3AF]" />
+            <h2 className="font-display text-[15px] font-semibold text-[#F4F5F7]">
+              Tags Livres ({tags.length})
+            </h2>
           </div>
 
           <form
@@ -283,21 +309,23 @@ export function CategoriesRulesPage() {
           >
             <input
               type="text"
+              aria-label="Nome da nova tag"
               value={tagName}
               onChange={(e) => setTagName(e.target.value)}
               placeholder="Ex: #viagem-sp, #reembolsavel"
-              className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+              className={`flex-1 ${INPUT_CLASS}`}
             />
             <button
               type="submit"
-              className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 cursor-pointer"
+              disabled={!tagName.trim() || createTagMut.isPending}
+              className="rounded-lg bg-[#10B981] px-3.5 py-2 text-xs font-semibold text-[#04130D] hover:bg-[#059669] disabled:opacity-40 transition cursor-pointer"
             >
               Criar Tag
             </button>
           </form>
 
           {tags.length === 0 ? (
-            <div className="text-xs text-slate-500 py-6 text-center">
+            <div className="text-xs text-[#7C8492] py-6 text-center">
               Tags também são criadas automaticamente ao adicioná-las em lançamentos ou importações.
             </div>
           ) : (
@@ -305,12 +333,14 @@ export function CategoriesRulesPage() {
               {tags.map((tg) => (
                 <span
                   key={tg.id}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-indigo-300"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#242830] bg-[#181B20] px-2.5 py-1 text-xs text-[#34D399]"
                 >
                   #{tg.name}
                   <button
+                    type="button"
+                    aria-label={`Excluir tag ${tg.name}`}
                     onClick={() => deleteTagMut.mutate(tg.id)}
-                    className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                    className="text-[#9CA3AF] hover:text-[#FB7185] transition cursor-pointer"
                   >
                     ×
                   </button>
@@ -318,7 +348,7 @@ export function CategoriesRulesPage() {
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   )

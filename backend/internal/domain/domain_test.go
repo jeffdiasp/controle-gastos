@@ -193,6 +193,23 @@ func TestExtractInstallmentInfoAndRules(t *testing.T) {
 		t.Fatalf("expected 2/12, got %+v", hint2)
 	}
 
+	gluedCases := []struct {
+		raw       string
+		wantCur   int
+		wantTot   int
+		wantClean string
+	}{
+		{"GRUPO CASAS BAHIA SA07/10", 7, 10, "GRUPO CASAS BAHIA SA"},
+		{"HD AUTOMOTIVE OFICIN03/06", 3, 6, "HD AUTOMOTIVE OFICIN"},
+		{"APP         *UPALPHA01/03", 1, 3, "APP *UPALPHA"},
+	}
+	for _, tc := range gluedCases {
+		h := ExtractInstallmentInfo(tc.raw)
+		if !h.Found || h.Current != tc.wantCur || h.Total != tc.wantTot || h.CleanSummary != tc.wantClean {
+			t.Fatalf("ExtractInstallmentInfo(%q) = %+v, want %d/%d clean=%q", tc.raw, h, tc.wantCur, tc.wantTot, tc.wantClean)
+		}
+	}
+
 	rules := []CategorizationRule{
 		{ID: 1, Name: "iFood", Pattern: "IFOOD", MatchType: "contains", CategoryID: 2, DefaultTags: []string{"delivery"}, Priority: 10, IsActive: true},
 		{ID: 2, Name: "Geral", Pattern: "IFD", MatchType: "regex", CategoryID: 1, Priority: 50, IsActive: true},

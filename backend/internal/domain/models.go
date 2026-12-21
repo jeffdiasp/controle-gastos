@@ -87,10 +87,12 @@ type Transaction struct {
 	CategoryColor      string        `json:"category_color,omitempty"`
 	Notes              string        `json:"notes"`
 	Fingerprint        string        `json:"fingerprint,omitempty"`
-	Tags               []Tag         `json:"tags"`
-	Installments       []Installment `json:"installments,omitempty"`
-	CreatedAt          string        `json:"created_at"`
-	UpdatedAt          string        `json:"updated_at"`
+	Tags                      []Tag         `json:"tags"`
+	Installments              []Installment `json:"installments,omitempty"`
+	StatementMonthAmountCents *int64        `json:"statement_month_amount_cents,omitempty"`
+	StatementInstallmentLabel string        `json:"statement_installment_label,omitempty"`
+	CreatedAt                 string        `json:"created_at"`
+	UpdatedAt                 string        `json:"updated_at"`
 }
 
 type Installment struct {

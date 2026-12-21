@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   FileUp,
   History,
   RotateCcw,
-  Sparkles,
   Upload,
 } from 'lucide-react'
 import { api } from '../api/client'
@@ -17,6 +17,9 @@ interface EditablePreviewItem extends ImportPreviewItem {
   category_id: number | null
   tags_text: string
 }
+
+const INPUT_CLASS =
+  'w-full rounded-lg border border-[#242830] bg-[#181B20] px-3 py-2 text-xs text-[#F4F5F7] placeholder-[#7C8492] hover:border-[#343A46] focus:border-[#10B981] focus:outline-none transition'
 
 export function ImportPage() {
   const qc = useQueryClient()
@@ -136,6 +139,7 @@ export function ImportPage() {
       qc.invalidateQueries({ queryKey: ['cards'] })
       qc.invalidateQueries({ queryKey: ['projection'] })
       qc.invalidateQueries({ queryKey: ['statement-detail'] })
+      qc.invalidateQueries({ queryKey: ['by-category'] })
     },
   })
 
@@ -147,37 +151,50 @@ export function ImportPage() {
   const selectedTotal = selectedItems.reduce((acc, it) => acc + it.amount_cents, 0)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Importar Extrato / Fatura</h1>
-        <p className="text-sm text-slate-400">
-          Suporte nativo a <strong>CSV</strong>, <strong>OFX</strong>, <strong>PDF</strong> (com senha) e{' '}
-          <strong>XLS/XLSX</strong> do Bradesco, Itaú, Nubank e Inter — com deduplicação e projeção de parcelas.
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[#F4F5F7]">
+          Importar Extrato / Fatura
+        </h1>
+        <p className="text-xs sm:text-sm text-[#9CA3AF] mt-0.5">
+          Suporte nativo a <strong className="text-[#D1D5DB]">CSV</strong>,{' '}
+          <strong className="text-[#D1D5DB]">OFX</strong>,{' '}
+          <strong className="text-[#D1D5DB]">PDF</strong> (com senha) e{' '}
+          <strong className="text-[#D1D5DB]">XLS/XLSX</strong> do Bradesco, Itaú, Nubank e Inter — com deduplicação e projeção de parcelas.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-[#FB7185]"
+        >
           {error}
         </div>
       )}
 
       {successMsg && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-sm text-emerald-200 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-4 py-3 text-xs text-[#D1FAE5] flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0" />
           {successMsg}
         </div>
       )}
 
       {/* Step 1: Upload Form */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-5">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="rounded-xl border border-[#242830] bg-[#121417] p-5 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">Cartão de destino</label>
+            <label htmlFor="imp-card" className="block text-xs text-[#9CA3AF] mb-1.5">
+              Cartão de destino
+            </label>
             <select
+              id="imp-card"
               value={cardId}
               onChange={(e) => setCardId(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              className={INPUT_CLASS}
             >
               {cards.length === 0 && <option value={0}>Cadastre um cartão primeiro</option>}
               {cards.map((c) => (
@@ -189,11 +206,14 @@ export function ImportPage() {
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">Banco / Perfil</label>
+            <label htmlFor="imp-bank" className="block text-xs text-[#9CA3AF] mb-1.5">
+              Banco / Perfil
+            </label>
             <select
+              id="imp-bank"
               value={bankHint}
               onChange={(e) => setBankHint(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              className={INPUT_CLASS}
             >
               <option value="auto">Auto-detectar</option>
               <option value="bradesco">Bradesco</option>
@@ -205,33 +225,45 @@ export function ImportPage() {
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">Fatura alvo (opcional)</label>
+            <label htmlFor="imp-month" className="block text-xs text-[#9CA3AF] mb-1.5">
+              Fatura alvo (opcional)
+            </label>
             <input
+              id="imp-month"
               type="month"
               value={stmtOverride}
               onChange={(e) => setStmtOverride(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              className={INPUT_CLASS}
             />
           </div>
 
           <div>
-            <label className="block text-xs text-slate-400 mb-1.5">Senha PDF (se protegido)</label>
+            <label htmlFor="imp-pwd" className="block text-xs text-[#9CA3AF] mb-1.5">
+              Senha PDF (se protegido)
+            </label>
             <input
+              id="imp-pwd"
               type="password"
               value={pdfPassword}
               onChange={(e) => setPdfPassword(e.target.value)}
               placeholder="Ex: 6 dígitos do CPF"
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
+              className={INPUT_CLASS}
             />
           </div>
         </div>
 
-        <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/60 p-8 cursor-pointer hover:border-indigo-500/70 transition">
-          <FileUp className="h-8 w-8 text-indigo-400 mb-2" />
-          <div className="text-sm font-medium text-slate-200">
+        <label
+          className={`flex flex-col items-center justify-center rounded-xl border border-dashed p-7 cursor-pointer transition ${
+            file
+              ? 'border-[#10B981]/60 bg-emerald-500/6'
+              : 'border-[#343A46] bg-[#181B20]/60 hover:border-[#10B981]/60 hover:bg-[#181B20]'
+          }`}
+        >
+          <FileUp className={`h-7 w-7 mb-2 ${file ? 'text-[#34D399]' : 'text-[#9CA3AF]'}`} />
+          <div className="text-sm font-medium text-[#F4F5F7] text-center break-all">
             {file ? file.name : 'Clique para selecionar a fatura (.csv, .ofx, .pdf, .xls, .xlsx)'}
           </div>
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xs text-[#7C8492] mt-1 text-center">
             Nada é gravado no banco antes da sua revisão no preview abaixo.
           </div>
           <input
@@ -243,13 +275,13 @@ export function ImportPage() {
         </label>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-300">
+          <div className="flex flex-wrap items-center gap-5 text-xs text-[#D1D5DB]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={skipPayments}
                 onChange={(e) => setSkipPayments(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+                className="rounded border-[#343A46] bg-[#181B20]"
               />
               Ignorar linhas de "Pagamento Efetuado"
             </label>
@@ -258,16 +290,17 @@ export function ImportPage() {
                 type="checkbox"
                 checked={invertSign}
                 onChange={(e) => setInvertSign(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+                className="rounded border-[#343A46] bg-[#181B20]"
               />
               Inverter sinal dos valores (+/-)
             </label>
           </div>
 
           <button
+            type="button"
             onClick={() => previewMut.mutate()}
             disabled={!file || !cardId || previewMut.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#10B981] px-4 py-2 text-xs font-semibold text-[#04130D] hover:bg-[#059669] disabled:opacity-40 transition cursor-pointer"
           >
             <Upload className="h-4 w-4" />
             {previewMut.isPending ? 'Analisando arquivo...' : 'Analisar e Pré-visualizar'}
@@ -277,16 +310,18 @@ export function ImportPage() {
 
       {/* Step 2: Interactive Preview */}
       {preview && (
-        <div className="rounded-2xl border border-indigo-500/30 bg-slate-900/90 overflow-hidden space-y-4">
-          <div className="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-xl border border-[#242830] bg-[#121417] overflow-hidden space-y-4">
+          <div className="p-5 border-b border-[#242830] flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white">Preview da Importação</h2>
-                <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] uppercase text-indigo-300 font-semibold">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base font-bold text-[#F4F5F7]">
+                  Preview da Importação
+                </h2>
+                <span className="rounded-md bg-[#181B20] border border-[#242830] px-2 py-0.5 text-[11px] uppercase text-[#34D399] font-semibold">
                   {preview.file_format} · {institutionLabel(preview.bank_profile)}
                 </span>
               </div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-[#9CA3AF] mt-1">
                 {preview.new_rows} novos · {preview.duplicate_rows} duplicados/conciliados ·{' '}
                 {preview.possible_match_rows} possíveis conciliações manuais
               </div>
@@ -294,17 +329,18 @@ export function ImportPage() {
 
             <div className="flex items-center gap-4">
               <div className="text-right">
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-[#9CA3AF]">
                   Selecionados ({selectedItems.length}/{items.length})
                 </div>
-                <div className="text-lg font-bold text-white tabular-nums">
+                <div className="font-display text-lg font-bold text-[#F4F5F7] tabular-nums whitespace-nowrap">
                   {formatBRL(selectedTotal)}
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => commitMut.mutate()}
                 disabled={selectedItems.length === 0 || commitMut.isPending}
-                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer"
+                className="rounded-lg bg-[#10B981] px-4 py-2 text-xs font-semibold text-[#04130D] hover:bg-[#059669] disabled:opacity-40 transition cursor-pointer whitespace-nowrap"
               >
                 {commitMut.isPending ? 'Importando...' : `Confirmar (${selectedItems.length})`}
               </button>
@@ -312,8 +348,8 @@ export function ImportPage() {
           </div>
 
           {preview.warnings.length > 0 && (
-            <div className="mx-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-1">
-              <div className="font-semibold flex items-center gap-1.5">
+            <div className="mx-5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5 text-[#FBBF24]">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Avisos do parser
               </div>
@@ -325,78 +361,78 @@ export function ImportPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-y border-slate-800 bg-slate-950/70 uppercase text-slate-400">
+              <thead className="border-y border-[#242830] bg-[#0E1013] text-[11px] uppercase tracking-wider text-[#7C8492]">
                 <tr>
-                  <th className="px-3 py-2.5">Imp.</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5">Data / Fatura</th>
-                  <th className="px-3 py-2.5">Estabelecimento</th>
-                  <th className="px-3 py-2.5">Parcela</th>
-                  <th className="px-3 py-2.5">Categoria</th>
-                  <th className="px-3 py-2.5">Tags</th>
-                  <th className="px-3 py-2.5 text-right">Valor</th>
+                  <th className="px-3 py-2.5 font-semibold">Imp.</th>
+                  <th className="px-3 py-2.5 font-semibold">Status</th>
+                  <th className="px-3 py-2.5 font-semibold">Data / Fatura</th>
+                  <th className="px-3 py-2.5 font-semibold">Estabelecimento</th>
+                  <th className="px-3 py-2.5 font-semibold">Parcela</th>
+                  <th className="px-3 py-2.5 font-semibold">Categoria</th>
+                  <th className="px-3 py-2.5 font-semibold">Tags</th>
+                  <th className="px-3 py-2.5 font-semibold text-right">Valor</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-[#1E222A]">
                 {items.map((it, idx) => (
                   <tr
                     key={idx}
-                    className={`${
-                      it.selected ? 'bg-slate-900/40' : 'opacity-50 bg-slate-950/40'
-                    }`}
+                    className={it.selected ? 'hover:bg-[#181B20]/60' : 'opacity-45 bg-[#0E1013]/60'}
                   >
                     <td className="px-3 py-2.5">
                       <input
                         type="checkbox"
+                        aria-label={`Selecionar ${it.description}`}
                         checked={it.selected}
                         onChange={(e) => updateItem(idx, { selected: e.target.checked })}
-                        className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+                        className="rounded border-[#343A46] bg-[#181B20]"
                       />
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       {it.duplicate_status === 'new' && (
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                        <span className="rounded-md bg-emerald-500/12 border border-emerald-500/25 px-1.5 py-0.5 text-[10px] text-[#34D399]">
                           Novo
                         </span>
                       )}
                       {it.duplicate_status === 'duplicate' && (
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                        <span className="rounded-md bg-[#181B20] border border-[#242830] px-1.5 py-0.5 text-[10px] text-[#9CA3AF]">
                           Duplicado
                         </span>
                       )}
                       {it.duplicate_status === 'reconciled_installment' && (
-                        <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300">
-                          Parcela já existe
+                        <span className="rounded-md bg-[#181B20] border border-[#343A46] px-1.5 py-0.5 text-[10px] text-[#D1D5DB]">
+                          Parcela existe
                         </span>
                       )}
                       {it.duplicate_status === 'possible_manual_match' && (
-                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">
+                        <span className="rounded-md bg-amber-500/12 border border-amber-500/25 px-1.5 py-0.5 text-[10px] text-[#FBBF24]">
                           Possível manual
                         </span>
                       )}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <div className="text-slate-200 tabular-nums">{formatDateBR(it.purchase_date)}</div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[#F4F5F7] tabular-nums">{formatDateBR(it.purchase_date)}</div>
+                      <div className="text-[10px] text-[#7C8492]">
                         Fatura {formatYearMonth(it.statement_month)}
                       </div>
                     </td>
                     <td className="px-3 py-2.5 min-w-48">
                       <input
                         type="text"
+                        aria-label="Estabelecimento"
                         value={it.description}
                         onChange={(e) => updateItem(idx, { description: e.target.value })}
-                        className="w-full rounded border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                        className="w-full rounded-lg border border-[#242830] bg-[#181B20] px-2.5 py-1 text-xs text-[#F4F5F7]"
                       />
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       {it.installment_total > 1 ? (
                         <div className="space-y-1">
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300 font-medium">
+                          <span className="rounded-md bg-amber-500/12 border border-amber-500/25 px-1.5 py-0.5 text-[10px] text-[#FBBF24] font-medium tabular-nums">
                             {it.installment_current}/{it.installment_total}
                           </span>
                           {it.installment_current < it.installment_total && (
-                            <label className="flex items-center gap-1 text-[10px] text-slate-400 cursor-pointer">
+                            <label className="flex items-center gap-1 text-[10px] text-[#9CA3AF] cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={it.project_future_installments}
@@ -411,19 +447,20 @@ export function ImportPage() {
                           )}
                         </div>
                       ) : (
-                        <span className="text-slate-500">1x</span>
+                        <span className="text-[#7C8492]">1x</span>
                       )}
                     </td>
                     <td className="px-3 py-2.5">
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1.5">
                         <select
+                          aria-label={`Categoria de ${it.description}`}
                           value={it.category_id ?? ''}
                           onChange={(e) =>
                             updateItem(idx, {
                               category_id: e.target.value ? Number(e.target.value) : null,
                             })
                           }
-                          className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                          className="w-36 rounded-lg border border-[#242830] bg-[#181B20] px-2 py-1 text-xs text-[#F4F5F7]"
                         >
                           <option value="">Sem categoria</option>
                           {categories.map((c) => (
@@ -433,8 +470,11 @@ export function ImportPage() {
                           ))}
                         </select>
                         {it.suggested_category_id && (
-                          <span title="Sugerida por regra automática">
-                            <Sparkles className="h-3 w-3 text-emerald-400" />
+                          <span
+                            title="Sugerida por regra automática"
+                            className="inline-flex items-center rounded-md bg-emerald-500/12 p-1 text-[#34D399]"
+                          >
+                            <Check className="h-3 w-3" />
                           </span>
                         )}
                       </div>
@@ -442,15 +482,16 @@ export function ImportPage() {
                     <td className="px-3 py-2.5">
                       <input
                         type="text"
+                        aria-label={`Tags de ${it.description}`}
                         value={it.tags_text}
                         onChange={(e) => updateItem(idx, { tags_text: e.target.value })}
                         placeholder="tag1, tag2"
-                        className="w-28 rounded border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                        className="w-28 rounded-lg border border-[#242830] bg-[#181B20] px-2 py-1 text-xs text-[#F4F5F7] placeholder-[#7C8492]"
                       />
                     </td>
                     <td
                       className={`px-3 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums ${
-                        it.amount_cents < 0 ? 'text-emerald-400' : 'text-slate-100'
+                        it.amount_cents < 0 ? 'text-[#34D399]' : 'text-[#F4F5F7]'
                       }`}
                     >
                       {formatBRL(it.amount_cents)}
@@ -464,31 +505,34 @@ export function ImportPage() {
       )}
 
       {/* Import History */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
+      <div className="rounded-xl border border-[#242830] bg-[#121417] p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <History className="h-4 w-4 text-slate-400" />
-          <h2 className="text-sm font-semibold text-white">Histórico de Importações</h2>
+          <History className="h-4 w-4 text-[#9CA3AF]" />
+          <h2 className="font-display text-sm font-semibold text-[#F4F5F7]">
+            Histórico de Importações
+          </h2>
         </div>
 
         {batches.length === 0 ? (
-          <div className="text-xs text-slate-500 py-4">Nenhuma importação realizada ainda.</div>
+          <div className="text-xs text-[#7C8492] py-4">Nenhuma importação realizada ainda.</div>
         ) : (
-          <div className="divide-y divide-slate-800/70">
+          <div className="divide-y divide-[#1E222A]">
             {batches.map((b) => (
               <div key={b.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <div className="font-medium text-slate-100">
-                    {b.filename}{' '}
-                    <span className="ml-1.5 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase text-slate-300">
+                  <div className="font-medium text-[#F4F5F7] flex flex-wrap items-center gap-2">
+                    <span className="break-all">{b.filename}</span>
+                    <span className="rounded-md bg-[#181B20] border border-[#242830] px-1.5 py-0.5 text-[10px] uppercase text-[#9CA3AF]">
                       {b.file_format} · {institutionLabel(b.bank_profile)}
                     </span>
                   </div>
-                  <div className="text-slate-400 mt-0.5">
+                  <div className="text-[#9CA3AF] mt-0.5">
                     {b.card_name} · {b.imported_rows} importados · {b.skipped_duplicates} ignorados
                     {b.statement_month ? ` · Fatura ${formatYearMonth(b.statement_month)}` : ''}
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => {
                     if (
                       window.confirm(
@@ -498,7 +542,7 @@ export function ImportPage() {
                       undoMut.mutate(b.id)
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-rose-500/20 transition cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Desfazer Lote

@@ -207,6 +207,65 @@ func TestParseMinimalPDF(t *testing.T) {
 	}
 }
 
+func TestParseBradescoCollapsedPDFTokenStream(t *testing.T) {
+	// Simula exatamente o stream de tokens retornado pelo dslipak/pdf em faturas do Bradesco Cartões,
+	// onde datas vêm quebradas ("17", "/", "05"), sinais negativos vêm separados ("6,26", "-")
+	// e cidades podem quebrar em 2 tokens ("ITAPECERICA", "D").
+	rawTokens := []string{
+		"Fatura Mensal", "Total da fatura", "R$ ", "2.850,62",
+		" Vencimento", "10", "/", "12", "/", "2026",
+		"Limite de compras", "R$ ", "26.000,00",
+		"Lançamentos", "Data", "Histórico de Lançamentos", "Cidade", "US$", "Cotação", "do Dólar", "R$",
+		"10", "/", "11", "PAGTO. POR DEB EM C/C", "3.679,08", "-",
+		"TITULAR TESTE", "Cartão ", "4066 XXXX XXXX 9056",
+		"17", "/", "05", "GRUPO CASAS BAHIA SA07/10", "SAO PAULO", "139,90",
+		"14", "/", "11", "LOJAS MACEDO S", "ITAPECERICA", "D", "50,00",
+		"Total para", "TITULAR TESTE", "189,90",
+		"TITULAR TESTE", "Cartão ", "4066 XXXX XXXX 1240",
+		"09", "/", "03", "UNIDAS LOCADORA SA  09/09", "BELO", "HORIZONT", "52,89",
+		"25", "/", "10", "DL*GOOGLE Google", "SAO PAULO", "6,26", "-",
+		"11", "/", "11", "APP         *UPALPHA01/03", "Salvador", "83,25",
+		"Total para", "TITULAR TESTE", "129,88",
+		"Total da fatura em real", "319,78",
+		"Limites", "Disponível em", "27", "/", "11", "/", "2026", "Compras", "R$ ", "26.000,00",
+	}
+
+	normalized := normalizePDFTokens(rawTokens)
+	stmtHint := DetectStatementMonthFromText(strings.Join(normalized, "\n"))
+	if stmtHint != "2026-12" {
+		t.Fatalf("expected statement month 2026-12, got %q", stmtHint)
+	}
+
+	rows := parsePDFTokenStream(normalized, stmtHint, ParseOptions{SkipPayments: true})
+	if len(rows) != 5 {
+		t.Fatalf("expected 5 rows (payment skipped, limits ignored), got %d: %+v", len(rows), rows)
+	}
+
+	var sum int64
+	for _, r := range rows {
+		sum += r.AmountCents
+	}
+	if sum != 31978 {
+		t.Fatalf("expected sum 31978 cents, got %d", sum)
+	}
+
+	if rows[0].Description != "GRUPO CASAS BAHIA SA" || rows[0].InstallmentCurrent != 7 || rows[0].InstallmentTotal != 10 || rows[0].AmountCents != 13990 {
+		t.Fatalf("unexpected row 0: %+v", rows[0])
+	}
+	if rows[1].Description != "LOJAS MACEDO S" || rows[1].AmountCents != 5000 {
+		t.Fatalf("unexpected row 1 (wrapped city): %+v", rows[1])
+	}
+	if rows[2].Description != "UNIDAS LOCADORA SA" || rows[2].InstallmentCurrent != 9 || rows[2].InstallmentTotal != 9 {
+		t.Fatalf("unexpected row 2: %+v", rows[2])
+	}
+	if rows[3].Description != "DL*GOOGLE Google" || rows[3].AmountCents != -626 {
+		t.Fatalf("unexpected row 3 (refund): %+v", rows[3])
+	}
+	if rows[4].Description != "APP *UPALPHA" || rows[4].InstallmentCurrent != 1 || rows[4].InstallmentTotal != 3 || rows[4].AmountCents != 8325 {
+		t.Fatalf("unexpected row 4 (glued installment): %+v", rows[4])
+	}
+}
+
 // buildMinimalPDF gera um PDF 1.4 válido em memória com linhas de texto posicionadas para testar ParsePDF.
 func buildMinimalPDF(lines []string) []byte {
 	var stream strings.Builder

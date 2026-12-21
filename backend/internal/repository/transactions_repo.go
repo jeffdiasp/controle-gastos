@@ -206,7 +206,7 @@ func (s *Store) ListTransactions(f TransactionFilter) ([]domain.Transaction, err
 		args = append(args, f.CardID)
 	}
 	if f.StatementMonth != "" {
-		where = append(where, "EXISTS (SELECT 1 FROM installments i WHERE i.transaction_id = t.id AND i.statement_month = ?)")
+		where = append(where, "EXISTS (SELECT 1 FROM installments i WHERE i.transaction_id = t.id AND i.statement_month = ? AND i.status != 'refunded')")
 		args = append(args, f.StatementMonth)
 	}
 	if f.Uncategorized {
@@ -299,9 +299,88 @@ func (s *Store) ListTransactions(f TransactionFilter) ([]domain.Transaction, err
 				out[i].Tags = tgs
 			}
 		}
+
+		if f.StatementMonth != "" {
+			monthSummary, err := s.loadStatementMonthSummaryForTransactions(ids, f.StatementMonth)
+			if err != nil {
+				return nil, err
+			}
+			for i := range out {
+				if ms, ok := monthSummary[out[i].ID]; ok {
+					amt := ms.amountCents
+					out[i].StatementMonthAmountCents = &amt
+					out[i].StatementInstallmentLabel = ms.installmentLabel
+				}
+			}
+		}
 	}
 
 	return out, nil
+}
+
+type txMonthSummary struct {
+	amountCents      int64
+	installmentLabel string
+}
+
+func (s *Store) loadStatementMonthSummaryForTransactions(txIDs []int64, statementMonth string) (map[int64]txMonthSummary, error) {
+	if len(txIDs) == 0 {
+		return map[int64]txMonthSummary{}, nil
+	}
+	placeholders := make([]string, len(txIDs))
+	args := make([]any, 0, len(txIDs)+1)
+	args = append(args, statementMonth)
+	for i, id := range txIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+
+	q := fmt.Sprintf(
+		`SELECT transaction_id, installment_number, installment_total, amount_cents
+		 FROM installments
+		 WHERE statement_month = ? AND status != 'refunded' AND transaction_id IN (%s)
+		 ORDER BY installment_number ASC`, strings.Join(placeholders, ","),
+	)
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	type acc struct {
+		sum    int64
+		labels []string
+	}
+	byTx := make(map[int64]*acc)
+	for rows.Next() {
+		var txID int64
+		var num, tot int
+		var amt int64
+		if err := rows.Scan(&txID, &num, &tot, &amt); err != nil {
+			return nil, err
+		}
+		entry, ok := byTx[txID]
+		if !ok {
+			entry = &acc{}
+			byTx[txID] = entry
+		}
+		entry.sum += amt
+		if tot > 1 {
+			entry.labels = append(entry.labels, fmt.Sprintf("%d/%d", num, tot))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	res := make(map[int64]txMonthSummary, len(byTx))
+	for txID, entry := range byTx {
+		res[txID] = txMonthSummary{
+			amountCents:      entry.sum,
+			installmentLabel: strings.Join(entry.labels, ", "),
+		}
+	}
+	return res, nil
 }
 
 func (s *Store) UpdateTransaction(id int64, description string, categoryID *int64, notes, kind string, tags []string, updateTags bool) (*domain.Transaction, error) {

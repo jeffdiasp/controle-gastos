@@ -17,8 +17,11 @@ import (
 
 var (
 	reInstallmentExplicit = regexp.MustCompile(`(?i)\b(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\b`)
-	reMultiSpaces         = regexp.MustCompile(`\s+`)
-	reNonAlnumSpace       = regexp.MustCompile(`[^A-Z0-9\s]`)
+	// Faturas de largura fixa (ex: Bradesco) frequentemente colam a parcela ao nome truncado:
+	// "GRUPO CASAS BAHIA SA07/10", "HD AUTOMOTIVE OFICIN03/06", "APP *UPALPHA01/03".
+	reInstallmentGlued = regexp.MustCompile(`([A-Za-zÀ-ÿ])(\d{2})/(\d{2})(?:\s|$)`)
+	reMultiSpaces      = regexp.MustCompile(`\s+`)
+	reNonAlnumSpace    = regexp.MustCompile(`[^A-Z0-9\s]`)
 )
 
 // InstallmentHint representa o resultado da extração de parcela de uma descrição bancária.
@@ -30,13 +33,11 @@ type InstallmentHint struct {
 }
 
 // ExtractInstallmentInfo extrai informações de parcelamento de descrições de faturas
-// brasileiras (ex: "AMAZON BR 04/10", "LOJA XYZ PARC 2/6", "MERCADOLIVRE PARCELA 03 DE 12").
+// brasileiras (ex: "AMAZON BR 04/10", "LOJA XYZ PARC 2/6", "MERCADOLIVRE PARCELA 03 DE 12",
+// "GRUPO CASAS BAHIA SA07/10").
 func ExtractInstallmentInfo(raw string) InstallmentHint {
 	trimmed := strings.TrimSpace(raw)
 	matches := reInstallmentExplicit.FindAllStringSubmatchIndex(trimmed, -1)
-	if len(matches) == 0 {
-		return InstallmentHint{Current: 1, Total: 1, Found: false, CleanSummary: trimmed}
-	}
 
 	// Analisa do último match para o primeiro, evitando falsos positivos com datas no início.
 	for i := len(matches) - 1; i >= 0; i-- {
@@ -51,6 +52,34 @@ func ExtractInstallmentInfo(raw string) InstallmentHint {
 		// Parcelas válidas: total entre 2 e 48, atual entre 1 e total.
 		if tot >= 2 && tot <= 48 && cur >= 1 && cur <= tot {
 			clean := strings.TrimSpace(trimmed[:m[0]] + " " + trimmed[m[1]:])
+			clean = strings.Trim(clean, " -–—|")
+			clean = reMultiSpaces.ReplaceAllString(clean, " ")
+			if clean == "" {
+				clean = trimmed
+			}
+			return InstallmentHint{
+				Current:      cur,
+				Total:        tot,
+				Found:        true,
+				CleanSummary: clean,
+			}
+		}
+	}
+
+	// Fallback para parcelas coladas diretamente ao final de uma palavra (ex: "SA07/10", "OFICIN03/06").
+	gluedMatches := reInstallmentGlued.FindAllStringSubmatchIndex(trimmed, -1)
+	for i := len(gluedMatches) - 1; i >= 0; i-- {
+		m := gluedMatches[i]
+		curStr := trimmed[m[4]:m[5]]
+		totStr := trimmed[m[6]:m[7]]
+		cur, err1 := strconv.Atoi(curStr)
+		tot, err2 := strconv.Atoi(totStr)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		if tot >= 2 && tot <= 48 && cur >= 1 && cur <= tot {
+			// Preserva a letra imediatamente anterior (grupo 1: m[2]:m[3]) e remove apenas "XX/YY".
+			clean := strings.TrimSpace(trimmed[:m[3]] + " " + trimmed[m[7]:])
 			clean = strings.Trim(clean, " -–—|")
 			clean = reMultiSpaces.ReplaceAllString(clean, " ")
 			if clean == "" {

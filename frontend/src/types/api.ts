@@ -107,6 +107,8 @@ export interface Transaction {
   fingerprint?: string
   tags: Tag[]
   installments?: Installment[]
+  statement_month_amount_cents?: number
+  statement_installment_label?: string
   created_at: string
   updated_at: string
 }

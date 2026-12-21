@@ -172,8 +172,9 @@ func ParseDate(raw string, referenceMonth string) (string, error) {
 				refMon = int(m)
 			}
 			year := refYear
-			// Se a fatura vence em Jan/Fev e a compra é de Nov/Dez, pertence ao ano anterior.
-			if refMon <= 2 && mon >= 10 {
+			// Se o mês da compra for posterior ao mês de vencimento da fatura (ex: compra em 28/12
+			// ou parcela antiga de 17/05 em fatura de 2027-01), pertence ao ano anterior.
+			if mon > refMon {
 				year = refYear - 1
 			}
 			t := time.Date(year, time.Month(mon), domain.ClampDay(year, time.Month(mon), day), 0, 0, 0, 0, time.UTC)
@@ -204,6 +205,12 @@ func IsBillPaymentDescription(desc string) bool {
 		"PAGAMENTO RECEBIDO",
 		"PAGAMENTO DE FATURA",
 		"PAGTO FATURA",
+		"PAGTO. FATURA",
+		"PAGTO. POR DEB",
+		"PAGTO POR DEB",
+		"PAGTO EM C/C",
+		"DEB EM C/C",
+		"DEB. EM C/C",
 		"PAGAMENTO FATURA",
 		"PAGAMENTO EM CONTA",
 		"DEBITO AUTOMATICO",
